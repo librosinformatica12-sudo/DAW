@@ -143,18 +143,53 @@ function anadirCarta(): void
 
 function entrarTrade(): void
 {
-    // CAMBIAR EL ESTADO DEL USUARIO A 'LISTO_NEGOCIAR'
-    if($_SESSION["usuario"]["listos_negociar"] == 0)
-    {
-        PA_CambiarListoParaNegociar($_SESSION["usuario"]["id"]);
+    if (!isset($_SESSION['usuario']['id'])) {
+        responder('Debes iniciar sesión para intercambiar cartas.', 401);
     }
-    // OBTENER LA LISTA DE USUARIOS LISTOS PARA NEGOCIAR
 
-        $lista_usuarios_trade = PA_ObtenerUsuariosParaTrade();
-        $_SESSION["lista_usuarios_trade"] = $lista_usuarios_trade;
+    $idUsuario = (int) $_SESSION['usuario']['id'];
 
-    // NAVEGAR AL AREA DE TRADE Y RELLENAR LA LISTA DE USUARIOS VISUAL
-        header('Location: index.php');
+    try {
+        $cambio = PA_CambiarListoParaNegociar($idUsuario);
+        if ($cambio === 0) {
+            $_SESSION['usuario']['listos_negociar'] = 1;
+        }
+
+        $lista = PA_ObtenerUsuariosParaTrade($idUsuario);
+        $_SESSION['lista_usuarios_trade'] = $lista['coleccion'];
+
+        $cartasTrade = [];
+        foreach ($lista['coleccion'] as $otroUsuario) {
+            $cartasTrade[(int) $otroUsuario['id']] = PA_ObtenerCartasDeUsuario((int) $otroUsuario['id']);
+        }
+        $_SESSION['cartas_trade'] = $cartasTrade;
+        $_SESSION['en_trade'] = true;
+    } catch (Throwable $exception) {
+        error_log($exception->__toString());
+        responder('No se pudo cargar la lista de intercambios. Inténtalo de nuevo.', 500);
+    }
+
+    header('Location: mesa.php');
+    exit;
+}
+
+function salirTrade(): void
+{
+    if (!isset($_SESSION['usuario']['id'])) {
+        responder('Debes iniciar sesión para intercambiar cartas.', 401);
+    }
+
+    try {
+        PA_NoListoParaNegociar((int) $_SESSION['usuario']['id']);
+        $_SESSION['usuario']['listos_negociar'] = 0;
+    } catch (Throwable $exception) {
+        error_log($exception->__toString());
+    }
+
+    unset($_SESSION['lista_usuarios_trade'], $_SESSION['cartas_trade'], $_SESSION['en_trade']);
+
+    header('Location: index.php');
+    exit;
 }
 
 
@@ -176,6 +211,10 @@ switch ($accion) {
         break;
     case 'entrar-a-trade':
         entrarTrade();
+        break;
+    case 'salir-trade':
+        salirTrade();
+        break;
     default:
         responder('Acción no encontrada.', 404);
 }

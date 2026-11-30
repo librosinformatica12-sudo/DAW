@@ -184,43 +184,45 @@ function PA_ObtenerColeccion(int $idUsuario): array
     ];
 }
 
-function PA_ObtenerUsuariosParaTrade() 
+function PA_ObtenerUsuariosParaTrade(int $idUsuario = 0): array
 {
-    
     global $connection;
 
     if ($connection->connect_errno) {
-        falloAccesoDatos("Error de conexión: " . $connection->connect_error);
+        falloAccesoDatos('Error de conexión: ' . $connection->connect_error);
     }
 
-    $sql = "CALL UserListReadyTrading(@resultado)";
+    $sql = 'CALL SetUserListReadyTrading()';
     $stmt = $connection->prepare($sql);
 
     if (!$stmt) {
-        falloAccesoDatos("Error al preparar el procedimiento: " . $connection->error);
+        falloAccesoDatos('Error al preparar el procedimiento: ' . $connection->error);
     }
 
     if (!$stmt->execute()) {
         $error = $stmt->error;
         $stmt->close();
-        falloAccesoDatos("Error al ejecutar el procedimiento: " . $error);
+        falloAccesoDatos('Error al ejecutar el procedimiento: ' . $error);
     }
 
-
-    // Primer conjunto de resultados (la lista de usuarios)
-    $ListaUsuariosTrading = [];
+    $usuarios = [];
     if ($stmt->field_count > 0) {
-        $resultadoColeccion = $stmt->get_result();
-        if ($resultadoColeccion) {
-            while ($fila = $resultadoColeccion->fetch_assoc()) {
-                $fila['id'] = (int) $fila['id'];
-                $ListaUsuariosTrading[] = $fila;
+        $resultadoUsuarios = $stmt->get_result();
+        if ($resultadoUsuarios) {
+            while ($fila = $resultadoUsuarios->fetch_assoc()) {
+                $id = (int) $fila['id'];
+                if ($id === $idUsuario) {
+                    continue;
+                }
+                $usuarios[] = [
+                    'id' => $id,
+                    'username' => (string) $fila['username'],
+                ];
             }
-            $resultadoColeccion->free();
+            $resultadoUsuarios->free();
         }
     }
 
-    // Limpiar posibles conjuntos de resultados adicionales del procedimiento
     while ($stmt->more_results()) {
         if (!$stmt->next_result()) {
             break;
@@ -235,19 +237,54 @@ function PA_ObtenerUsuariosParaTrade()
 
     $stmt->close();
 
-    // Recuperar el parámetro OUT @resultado
-    $resOut = $connection->query("SELECT @resultado AS resultado");
-    if (!$resOut) {
-        falloAccesoDatos("Error al recuperar el parámetro OUT: " . $connection->error);
+    return [
+        'resultado' => 0,
+        'coleccion' => $usuarios,
+    ];
+}
+
+/** @return list<array<string, mixed>> */
+function PA_ObtenerCartasDeUsuario(int $idUsuario): array
+{
+    global $connection;
+
+    if ($connection->connect_errno) {
+        falloAccesoDatos('Error de conexión: ' . $connection->connect_error);
     }
 
-    $filaOut = $resOut->fetch_assoc();
-    $resOut->free();
+    $sql = 'SELECT c.id, c.id AS coleccion_id, d.nombre, d.especie, d.periodo, d.image_url,
+                   d.altura, d.largo, d.peso, d.hp, d.vigor, d.ataque, d.defensa, d.agilidad
+            FROM colecciones c
+            INNER JOIN dinosaurios d ON d.id = c.dinosaurio_id
+            WHERE c.usuario_id = ?
+            ORDER BY c.id';
+    $stmt = $connection->prepare($sql);
 
-    return [
-        'resultado' => (int) $filaOut['resultado'],
-        'coleccion' => $ListaUsuariosTrading
-    ];
+    if (!$stmt) {
+        falloAccesoDatos('Error al preparar la consulta: ' . $connection->error);
+    }
+
+    $stmt->bind_param('i', $idUsuario);
+
+    if (!$stmt->execute()) {
+        $error = $stmt->error;
+        $stmt->close();
+        falloAccesoDatos('Error al ejecutar la consulta: ' . $error);
+    }
+
+    $cartas = [];
+    $resultado = $stmt->get_result();
+    if ($resultado) {
+        while ($fila = $resultado->fetch_assoc()) {
+            $fila['id'] = (int) $fila['id'];
+            $fila['coleccion_id'] = (int) $fila['coleccion_id'];
+            $cartas[] = $fila;
+        }
+        $resultado->free();
+    }
+    $stmt->close();
+
+    return $cartas;
 }
 
 function PA_AñadirNuevaCartaAColeccion(int $idUsuario): int
@@ -299,7 +336,17 @@ function PA_AñadirNuevaCartaAColeccion(int $idUsuario): int
     return (int) $fila['resultado'];
 }
 
-function PA_CambiarListoParaNegociar()
+function PA_CambiarListoParaNegociar(int $idUsuario): int
+{
+    return PA_CambiarEstadoNegociacion('SetListoParaNegociar', $idUsuario);
+}
+
+function PA_NoListoParaNegociar(int $idUsuario): int
+{
+    return PA_CambiarEstadoNegociacion('NOSetListoParaNegociar', $idUsuario);
+}
+
+function PA_CambiarEstadoNegociacion(string $procedimiento, int $idUsuario): int
 {
     global $connection;
 
@@ -307,12 +354,19 @@ function PA_CambiarListoParaNegociar()
         falloAccesoDatos('Error de conexión: ' . $connection->connect_error);
     }
 
-    $sql = 'CALL `SetListoParaNegociar`()';
+    $procedimientosPermitidos = ['SetListoParaNegociar', 'NOSetListoParaNegociar'];
+    if (!in_array($procedimiento, $procedimientosPermitidos, true)) {
+        falloAccesoDatos('Procedimiento de negociación no permitido.');
+    }
+
+    $sql = 'CALL `' . $procedimiento . '`(?, @resultado)';
     $stmt = $connection->prepare($sql);
 
     if (!$stmt) {
         falloAccesoDatos('Error al preparar el procedimiento: ' . $connection->error);
     }
+
+    $stmt->bind_param('i', $idUsuario);
 
     if (!$stmt->execute()) {
         $error = $stmt->error;

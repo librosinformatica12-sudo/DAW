@@ -28,6 +28,10 @@ if ($usuarioId <= 0) {
 }
 
 $nombreActual = htmlspecialchars((string)($sesionUsuario['username'] ?? 'Explorador'), ENT_QUOTES, 'UTF-8');
+$usuarioPreseleccionado = filter_input(INPUT_GET, 'usuario', FILTER_VALIDATE_INT);
+if ($usuarioPreseleccionado === false || $usuarioPreseleccionado === $usuarioId) {
+    $usuarioPreseleccionado = 0;
+}
 
 function responder(array $datos, int $codigo = 200): never {
     http_response_code($codigo);
@@ -356,7 +360,16 @@ btnTrade.addEventListener('click', async () => {
         actualizarResumen();
     }
 });
-cargarUsuarios();
+(async () => {
+    await cargarUsuarios();
+    const preseleccionado = Number(<?= json_encode((int) $usuarioPreseleccionado) ?>);
+    if (preseleccionado > 0) {
+        selector.value = String(preseleccionado);
+        if (selector.value === String(preseleccionado)) {
+            await cargarCartas();
+        }
+    }
+})();
 </script>
 </body>
 </html>

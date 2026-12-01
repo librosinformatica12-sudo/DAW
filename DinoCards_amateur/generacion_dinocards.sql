@@ -39,14 +39,20 @@ create table solicitudes(solicitudes_id int primary key auto_increment,
 						fecha datetime not null,
 						fk_usuario_A int not null,
                         fk_usuario_B int not null,
-                        estado enum("Pendiente","Aceptada","Calcelada")
+                        estado enum("Pendiente","Aceptada","Calcelada"),
+				foreign key (fk_usuario_A) references usuarios(id),
+                foreign key (fk_usuario_B) references usuarios(id)
 );
 create table negociaciones(negociaciones int primary key auto_increment,
+							fk_solicitud int not null,
 							fk_usuario_A int not null,
                             fk_usuario_B int not null,
                             coleccion_mesa_a varchar(1000),
                             coleccion_mesa_b varchar(1000),
-                            estado enum("Abierta","Cerrada")
+                            estado enum("Abierta","Cerrada"),
+				foreign key (fk_usuario_A) references usuarios(id),
+                foreign key (fk_usuario_B) references usuarios(id),
+                foreign key (fk_solicitud) references solicitudes(solicitudes_id)
 );
 -- PROCEDIMIENTOS ALMACENADOS
 	-- PA REGISTRO

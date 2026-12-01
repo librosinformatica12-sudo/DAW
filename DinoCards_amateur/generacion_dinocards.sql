@@ -118,6 +118,16 @@ BEGIN
 END$$
 DELIMITER ;
 
+    -- PA ConseguirDinoSimple
+DROP PROCEDURE IF EXISTS ConseguirDinoSimple;
+DELIMITER $$
+CREATE PROCEDURE ConseguirDinoSimple(IN _usuario_id INT, IN _dinosaurio_id INT)
+BEGIN
+    INSERT INTO colecciones (usuario_id, dinosaurio_id, fecha_adquisicion) 
+    VALUES (_usuario_id, _dinosaurio_id, SYSDATE());
+END$$
+DELIMITER ;
+
     -- PA AñadirNuevaCartaAColeccion
 DROP PROCEDURE IF EXISTS AñadirNuevaCartaAColeccion;
 DELIMITER $$
@@ -192,17 +202,22 @@ create procedure SetListoParaNegociar(
     out _res int
 )
 begin
-    declare existe int default 0;
-
-    select count(*) into existe from usuarios where id = _usuario_id;
-
-    if (existe = 0) then
+    declare aux int;
+    set aux = null;
+    
+    select listos_negociar into aux 
+    from usuarios 
+    where id = _usuario_id;
+    
+    -- CASO -1 EL USUARIO NO EXISTE (en MySQL se usa IS NULL en lugar de = NULL)
+    if (aux is null) then
         set _res = -1;
     else
-        update usuarios
+        -- CASO 0 - todo ok
+        update usuarios 
         set listos_negociar = 1
         where id = _usuario_id;
-
+        
         set _res = 0;
     end if;
 end $$
@@ -215,17 +230,22 @@ create procedure NOSetListoParaNegociar(
     out _res int
 )
 begin
-    declare existe int default 0;
-
-    select count(*) into existe from usuarios where id = _usuario_id;
-
-    if (existe = 0) then
+    declare aux int;
+    set aux = null;
+    
+    select listos_negociar into aux 
+    from usuarios 
+    where id = _usuario_id;
+    
+    -- CASO -1 EL USUARIO NO EXISTE
+    if (aux is null) then
         set _res = -1;
     else
-        update usuarios
+        -- CASO 0 - todo ok
+        update usuarios 
         set listos_negociar = 0
         where id = _usuario_id;
-
+        
         set _res = 0;
     end if;
 end $$
@@ -259,89 +279,61 @@ delimiter ;
 
 
 
-DROP PROCEDURE IF EXISTS Trade;
+DROP PROCEDURE if exists Trade;
 DELIMITER //
 CREATE PROCEDURE Trade(IN _serieIdsA VARCHAR(1000),
-                       IN _serieIdsB VARCHAR(1000),
-                       OUT _res INT)
+						IN _serieIdsB VARCHAR(1000),
+                        OUT _res INT)
 BEGIN
-    DECLARE listaA VARCHAR(1000);
-    DECLARE listaB VARCHAR(1000);
-    DECLARE auxId VARCHAR(20);
-    DECLARE idUsuarioA INT DEFAULT NULL;
-    DECLARE idUsuarioB INT DEFAULT NULL;
-    DECLARE totalA INT DEFAULT 0;
-    DECLARE totalB INT DEFAULT 0;
-    DECLARE i INT DEFAULT 1;
-    DECLARE invalidos INT DEFAULT 0;
+	DECLARE auxId VARCHAR(10);
+    declare idUsuarioA int;
+	declare idUsuarioB int;
+    
+    SET auxId = NULL;
+    set idUsuarioA = null;
+    set idUsuarioB = null;
+    
+    set _res = -99;
+    -- Los argumentos _serieIds contienen en modo texto los IDs de coleccion
+    -- separados por un guion bajo '_'
+    
+    -- OBTENCION DE LOS USUARIOS 
+    
+    -- recortar el primer cabho el _ de la seria A
+    SELECT SUBSTRING_INDEX(_serieIdsA, '_', 1)
+    INTO auxId;
+    
+    -- Averiguar el ID de usuario que tiene la coleccion A
+    select usuario_id from colecciones where id like auxID into idUsuarioA;
+    
+    -- recortar el primer cacho has el _ de la seria B
+	SELECT SUBSTRING_INDEX(_serieIdsA, '_', 1)
+    INTO auxId;
+    
+    -- Averiguar el ID de usuario que tiene la coleccion b    
+	select usuario_id from colecciones where id like auxID into idUsuarioA;
 
-    DECLARE EXIT HANDLER FOR SQLEXCEPTION
-    BEGIN
-        ROLLBACK;
-        SET _res = -9;
-    END;
-
-    SET _res = -1;
-    SET listaA = TRIM(BOTH '_' FROM IFNULL(_serieIdsA, ''));
-    SET listaB = TRIM(BOTH '_' FROM IFNULL(_serieIdsB, ''));
-
-    IF listaA <> '' AND listaB <> '' THEN
-        SET totalA = LENGTH(listaA) - LENGTH(REPLACE(listaA, '_', '')) + 1;
-        SET totalB = LENGTH(listaB) - LENGTH(REPLACE(listaB, '_', '')) + 1;
-
-        SELECT usuario_id INTO idUsuarioA FROM colecciones
-        WHERE id = CAST(SUBSTRING_INDEX(listaA, '_', 1) AS UNSIGNED) LIMIT 1;
-
-        SELECT usuario_id INTO idUsuarioB FROM colecciones
-        WHERE id = CAST(SUBSTRING_INDEX(listaB, '_', 1) AS UNSIGNED) LIMIT 1;
-
-        IF idUsuarioA IS NULL OR idUsuarioB IS NULL OR idUsuarioA = idUsuarioB THEN
-            SET _res = -3;
-        ELSEIF totalA <> totalB THEN
-            SET _res = -1;
-        ELSE
-            SET i = 1;
-            WHILE i <= totalA DO
-                SET auxId = SUBSTRING_INDEX(SUBSTRING_INDEX(listaA, '_', i), '_', -1);
-                IF FIND_IN_SET(auxId, REPLACE(listaB, '_', ',')) > 0 THEN
-                    SET invalidos = 1;
-                END IF;
-                IF NOT EXISTS (SELECT 1 FROM colecciones WHERE id = CAST(auxId AS UNSIGNED) AND usuario_id = idUsuarioA) THEN
-                    SET invalidos = 1;
-                END IF;
-                SET i = i + 1;
-            END WHILE;
-
-            SET i = 1;
-            WHILE i <= totalB DO
-                SET auxId = SUBSTRING_INDEX(SUBSTRING_INDEX(listaB, '_', i), '_', -1);
-                IF NOT EXISTS (SELECT 1 FROM colecciones WHERE id = CAST(auxId AS UNSIGNED) AND usuario_id = idUsuarioB) THEN
-                    SET invalidos = 1;
-                END IF;
-                SET i = i + 1;
-            END WHILE;
-
-            IF invalidos = 1 THEN
-                SET _res = -4;
-            ELSE
-                START TRANSACTION;
-                SET i = 1;
-                WHILE i <= totalA DO
-                    SET auxId = SUBSTRING_INDEX(SUBSTRING_INDEX(listaA, '_', i), '_', -1);
-                    UPDATE colecciones SET usuario_id = idUsuarioB WHERE id = CAST(auxId AS UNSIGNED);
-                    SET i = i + 1;
-                END WHILE;
-                SET i = 1;
-                WHILE i <= totalB DO
-                    SET auxId = SUBSTRING_INDEX(SUBSTRING_INDEX(listaB, '_', i), '_', -1);
-                    UPDATE colecciones SET usuario_id = idUsuarioA WHERE id = CAST(auxId AS UNSIGNED);
-                    SET i = i + 1;
-                END WHILE;
-                COMMIT;
-                SET _res = 0;
-            END IF;
-        END IF;
-    END IF;
+    
+    -- RECORRER LAS COLECCIONES Y CMABIAR SU PROPIEDAD
+    while _serieIdsA not like "" do
+    
+			SELECT SUBSTRING_INDEX(_serieIdsA, '_', 1)
+		INTO auxId;
+		
+		-- cambiar la propuiedad del usuarioA al usuarioB de ese id de carta
+		update usuario_id set id_usuario = idUsuarioA 
+        where id = auxId;
+			
+		-- cambiar al propiedad del usuarioA al usuarioB de sese id
+		SELECT SUBSTR(_serieIdsA,INSTR(_serieIdsA,'_') + 1)
+		INTO _serieIdsA;
+    end while;
+    
+    -- Tengo que lograr editar los registros de propiedad de esas cartas
+    -- que estan en la tabla COLECCIONES para poner que cada carta que era
+    -- del propietario A pase a ser carta del propietario B
+    -- y viceversa
+    
 END//
 DELIMITER ;
 

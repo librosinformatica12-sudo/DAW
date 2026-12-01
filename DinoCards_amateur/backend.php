@@ -218,3 +218,24 @@ switch ($accion) {
     default:
         responder('Acción no encontrada.', 404);
 }
+
+function comprobarSolicitud(){
+    $solicitud = PA_ComprobarSolicitud($_SESSION["usuario"]["id"]);
+    if($solicitud != null){
+        /* contruir el mensaje de vuelta a javascript*/
+        $respuesta = [
+            "status" => "exito",
+            "mensaje" => "servidor PHP: solicitud de negocio ENCONTRADO POR PARTE DEL JUGADOR X",
+            "resultado" => 0,
+        ];
+        echo json_encode($respuesta);
+    }
+    else {
+        $respuesta = [
+            "status" => "error",
+            "mensaje" => "servidor no encontrado",
+            "resultado" => 0,
+        ];
+        echo json_decode($respuesta);
+    }
+}

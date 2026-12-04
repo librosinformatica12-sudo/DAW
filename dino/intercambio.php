@@ -1,4 +1,4 @@
-?<?php
+<?php
 /* ============================================================
    intercambio.php - FRAGMENTO
    ------------------------------------------------------------
@@ -74,7 +74,7 @@ if (is_array($usuarioSesion)) {
                 <div class="coleccion-scroll">
                     <ul class="cartas-grid" id="cartas-grid">
                         <?php foreach ($orden as $id): ?>
-                            <?php if (!isset($dinos[$id])) { continue; } $d = $dinos[$id]; ?>
+                            <?php if (!isset($dinos[$id])) { continue; } $d = $dinos[$id]; $imgPath = !empty($d["image_url"]) ? "img/img-cartas/" . $d["image_url"] : ""; ?>
                             <li class="carta-mini" data-trade-card role="button" tabindex="0"
                                 data-buscar="<?= escapar(strtolower($d["especie"] . " " . $d["nombre"])) ?>"
                                 data-id="<?= (int) $id ?>"
@@ -86,7 +86,6 @@ if (is_array($usuarioSesion)) {
                                     <span class="badge">x<?= $copias[$id] ?></span>
                                 <?php endif; ?>
                                 <span class="retrato">
-                                    <?php $imgPath = !empty($d["image_url"]) ? "img/img-cartas/" . $d["image_url"] : ""; ?>
                                     <?php if ($imgPath !== ""): ?>
                                         <img class="fondo" src="<?= escapar($imgPath) ?>" alt="" aria-hidden="true" loading="lazy" decoding="async" onerror="this.style.display='none'">
                                         <img src="<?= escapar($imgPath) ?>" alt="<?= escapar($d["nombre"]) ?>" loading="lazy" decoding="async" onerror="this.style.display='none'">

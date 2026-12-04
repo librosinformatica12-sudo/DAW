@@ -101,7 +101,7 @@ if (!esta_logueado()) {
         // Al entrar, cargamos la página indicada en la URL (o el inicio)
         document.addEventListener("DOMContentLoaded", () => {
             const params = new URLSearchParams(window.location.search);
-            cargarPagina(params.get("page") || "inicio", false);
+            cargarPagina(params.get("page") || "coleccion", false);
         });
     </script>
 </body>

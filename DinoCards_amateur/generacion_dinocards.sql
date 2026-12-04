@@ -193,11 +193,19 @@ DELIMITER ;
 drop procedure if exists SetUserListReadyTrading;
 delimiter $$
 create procedure SetUserListReadyTrading(
+				in _usuario_id int,
+				out _res int
 
 )
 begin
+	-- CASO 1 : USUARIO NO EXISTE
+    if not exists(select 1 from usuario where id = _usuario_id) then
+		set _res = -1;
+	else
+	-- CASO 0
 	select id, username from usuarios
     where listos_negociar = 1;
+    end if ;
 end $$
 delimiter ;
 
@@ -317,7 +325,7 @@ BEGIN
     INTO auxId;
     
     -- Averiguar el ID de usuario que tiene la coleccion b    
-	select usuario_id from colecciones where id like auxID into idUsuarioA;
+	select usuario_id from colecciones where id like auxID into idUsuarioB;
 
     
     -- RECORRER LAS COLECCIONES Y CMABIAR SU PROPIEDAD

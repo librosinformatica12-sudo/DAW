@@ -1,5 +1,4 @@
--- SCRIPT de Generacion de BBDD en MySQL
--- TOP
+-- SCRIPT de Generacion de BBDD en MySQL bien
 CREATE DATABASE IF NOT EXISTS DinoCards;
 
 -- DROPS
@@ -14,7 +13,6 @@ CREATE TABLE usuarios(id INT primary key auto_increment,
                       password_hash VARCHAR(1024),
                       fecha_registro DATETIME,
                       ultima_obtencion DATETIME,
-                      carta_prueba DATETIME,
                       listos_negociar int);
 CREATE TABLE dinosaurios(id INT primary key auto_increment,
 					  nombre VARCHAR(64),
@@ -37,6 +35,25 @@ CREATE TABLE colecciones(id INT primary key auto_increment,
               foreign key (dinosaurio_id) REFERENCES dinosaurios(id)
 			);
 
+create table solicitudes(solicitudes_id int primary key auto_increment,
+						fecha datetime not null,
+						fk_usuario_A int not null,
+                        fk_usuario_B int not null,
+                        estado enum("Pendiente","Aceptada","Calcelada"),
+				foreign key (fk_usuario_A) references usuarios(id),
+                foreign key (fk_usuario_B) references usuarios(id)
+);
+create table negociaciones(negociaciones int primary key auto_increment,
+							fk_solicitud int not null,
+							fk_usuario_A int not null,
+                            fk_usuario_B int not null,
+                            coleccion_mesa_a varchar(1000),
+                            coleccion_mesa_b varchar(1000),
+                            estado enum("Abierta","Cerrada"),
+				foreign key (fk_usuario_A) references usuarios(id),
+                foreign key (fk_usuario_B) references usuarios(id),
+                foreign key (fk_solicitud) references solicitudes(solicitudes_id)
+);
 -- PROCEDIMIENTOS ALMACENADOS
 	-- PA REGISTRO
 DROP PROCEDURE IF EXISTS Registro;
@@ -107,6 +124,16 @@ BEGIN
 END$$
 DELIMITER ;
 
+    -- PA ConseguirDinoSimple
+DROP PROCEDURE IF EXISTS ConseguirDinoSimple;
+DELIMITER $$
+CREATE PROCEDURE ConseguirDinoSimple(IN _usuario_id INT, IN _dinosaurio_id INT)
+BEGIN
+    INSERT INTO colecciones (usuario_id, dinosaurio_id, fecha_adquisicion) 
+    VALUES (_usuario_id, _dinosaurio_id, SYSDATE());
+END$$
+DELIMITER ;
+
     -- PA AñadirNuevaCartaAColeccion
 DROP PROCEDURE IF EXISTS AñadirNuevaCartaAColeccion;
 DELIMITER $$
@@ -162,6 +189,101 @@ BEGIN
         ORDER BY dinosaurio_id ASC;
 END$$
 DELIMITER ;
+
+drop procedure if exists SetUserListReadyTrading;
+delimiter $$
+create procedure SetUserListReadyTrading(
+
+)
+begin
+	select id, username from usuarios
+    where listos_negociar = 1;
+end $$
+delimiter ;
+
+drop procedure if exists SetListoParaNegociar;
+delimiter $$
+create procedure SetListoParaNegociar(
+    in _usuario_id int,
+    out _res int
+)
+begin
+    declare aux int;
+    set aux = null;
+    
+    select listos_negociar into aux 
+    from usuarios 
+    where id = _usuario_id;
+    
+    -- CASO -1 EL USUARIO NO EXISTE (en MySQL se usa IS NULL en lugar de = NULL)
+    if (aux is null) then
+        set _res = -1;
+    else
+        -- CASO 0 - todo ok
+        update usuarios 
+        set listos_negociar = 1
+        where id = _usuario_id;
+        
+        set _res = 0;
+    end if;
+end $$
+delimiter ;
+
+drop procedure if exists NOSetListoParaNegociar;
+delimiter $$
+create procedure NOSetListoParaNegociar(
+    in _usuario_id int,
+    out _res int
+)
+begin
+    declare aux int;
+    set aux = null;
+    
+    select listos_negociar into aux 
+    from usuarios 
+    where id = _usuario_id;
+    
+    -- CASO -1 EL USUARIO NO EXISTE
+    if (aux is null) then
+        set _res = -1;
+    else
+        -- CASO 0 - todo ok
+        update usuarios 
+        set listos_negociar = 0
+        where id = _usuario_id;
+        
+        set _res = 0;
+    end if;
+end $$
+delimiter ;
+
+drop procedure if exists AltaSolicitud;
+delimiter $$
+create procedure AltaSolicitud(
+		IN _fk_usuario_A int,
+		IN _fk_usuario_B int,
+	    out _res int
+)
+begin
+	-- CASO 1: Intenar enviarse una solucitud a uno mismo
+    if(_fk_usuario_A = _fk_usuario_B) then
+		set _res = -1;
+    
+    -- CASO 2: Verificar si alguno de los dos usuarios no existe
+	elseif(not exists(select 1 from usuarios where id = _fk_usuario_A) or
+			not exists(select 1 from usuarios where id = _fk_usuario_B)) then
+		set _res = -2;
+
+	-- CASO 0 - TODO PERFECTO
+    else
+	insert into solicitudes(fecha, fk_usuario_A, fk_usuario_B, estado)
+    values (sysdate(), _fk_usuario_A, _fk_usuario_B, "Pendiente");
+    set _res = 0;
+    end if;
+end $$
+delimiter ;
+
+
 
 DROP PROCEDURE if exists Trade;
 DELIMITER //

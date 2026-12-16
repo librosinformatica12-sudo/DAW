@@ -1,4 +1,4 @@
-# Dependencias
+﻿# Dependencias
 node_modules/
 vendor/
 bower_components/
@@ -7,11 +7,19 @@ bower_components/
 .env
 .env.*
 !.env.example
-portal_citas/AccesoDatos.php
+**/AccesoDatos.php
+!**/AccesoDatos.example.php
 *.key
 *.pem
 *.p12
 *.pfx
+
+# Base de datos / datos locales
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
 
 # Build y salidas
 dist/
@@ -38,3 +46,10 @@ desktop.ini
 
 # Cache
 .cache/
+
+# Archivos grandes / locales
+*.zip
+*.rar
+*.7z
+cambios-todo/
+DAW/
